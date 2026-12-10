@@ -1,19 +1,22 @@
 # ينشئ إصداراً من app.zip كلما تغيّر الملف VERSION؛ البرنامج يجلب آخر إصدار من صفحة Releases.
+# المستودع بترميز SHA-256 فلا تعمل actions/checkout؛ تُجلب الملفات عبر الواجهة البرمجية.
 name: release
 on:
   push:
     branches: [main]
-    paths: [VERSION]
+    paths: [VERSION, .github/workflows/release.yml]
 permissions:
   contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - env:
           GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
         run: |
+          get() { gh api -H 'Accept: application/vnd.github.raw' "repos/$R/contents/$1?ref=$GITHUB_SHA" > "$1"; }
+          get VERSION; get NOTES.md; get app.zip
           V=$(tr -d '[:space:]' < VERSION)
-          gh release view "v$V" >/dev/null 2>&1 && { echo "v$V موجود"; exit 0; }
-          gh release create "v$V" app.zip -t "الإصدار $V" -F NOTES.md
+          gh release view "v$V" -R "$R" >/dev/null 2>&1 && { echo "v$V موجود"; exit 0; }
+          gh release create "v$V" app.zip -R "$R" --target main -t "الإصدار $V" -F NOTES.md
